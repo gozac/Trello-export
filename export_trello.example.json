@@ -1,0 +1,16 @@
+[
+  {
+    "id": "card_abc123",
+    "name": "Implémenter la page de connexion",
+    "description": "Créer le formulaire de login avec validation email/mot de passe.",
+    "list": "Terminé",
+    "exported_at": "2026-03-16T14:30:00.000000"
+  },
+  {
+    "id": "card_def456",
+    "name": "Corriger le bug #42",
+    "description": "Le bouton 'Envoyer' ne fonctionne pas sur mobile.",
+    "list": "Terminé",
+    "exported_at": "2026-03-16T15:45:00.000000"
+  }
+]

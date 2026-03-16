@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trello Export – Dashboard</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📋</text></svg>">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<!-- ── Toast Container ─────────────────────────────────────────────── -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ── Mobile Toggle ───────────────────────────────────────────────── -->
+<button class="mobile-toggle" id="mobileToggle">☰</button>
+
+<div class="app-container">
+
+  <!-- ══════════════════════════════════════════════════════════════════
+       SIDEBAR
+       ══════════════════════════════════════════════════════════════════ -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">📋</div>
+      <div>
+        <h1>Trello Export</h1>
+        <small>Micro-service v1.0</small>
+      </div>
+    </div>
+
+    <ul class="sidebar-nav">
+      <li><a href="#" class="active" data-page="dashboardSection">
+        <span class="nav-icon">📊</span> Dashboard
+      </a></li>
+      <li><a href="#" data-page="cardsSection">
+        <span class="nav-icon">🗂️</span> Cartes exportées
+      </a></li>
+      <li><a href="#" data-page="logsSection">
+        <span class="nav-icon">📜</span> Journal webhook
+      </a></li>
+      <li><a href="#" data-page="reportsSection">
+        <span class="nav-icon">📈</span> Rapports
+      </a></li>
+      <li><a href="#" data-page="importSection">
+        <span class="nav-icon">📥</span> Importer
+      </a></li>
+      <li><a href="#" data-page="configSection">
+        <span class="nav-icon">⚙️</span> Configuration
+      </a></li>
+    </ul>
+
+    <div class="sidebar-status">
+      <p><span class="status-dot"></span>Webhook actif</p>
+      <p>Port {{ config.port }} · Liste « {{ config.target_list }} »</p>
+    </div>
+  </aside>
+
+  <!-- ══════════════════════════════════════════════════════════════════
+       MAIN CONTENT
+       ══════════════════════════════════════════════════════════════════ -->
+  <main class="main-content">
+
+    <!-- ─── DASHBOARD ─────────────────────────────────────────────── -->
+    <section id="dashboardSection" class="page-section active">
+      <div class="page-header">
+        <div>
+          <h2>Dashboard</h2>
+          <p>Vue d'ensemble de votre export Trello</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary" onclick="window.app.refreshData()">🔄 Actualiser</button>
+          <button class="btn btn-primary" onclick="window.app.downloadExport()">⬇️ Télécharger JSON</button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon blue">🗂️</div>
+          <div class="stat-info">
+            <h3 id="totalCards">0</h3>
+            <p>Cartes exportées</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon green">📅</div>
+          <div class="stat-info">
+            <h3 id="todayCards">0</h3>
+            <p>Aujourd'hui</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon orange">🕐</div>
+          <div class="stat-info">
+            <h3 id="lastExport">—</h3>
+            <p>Dernier export</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon cyan">🔗</div>
+          <div class="stat-info">
+            <h3 id="webhookStatus">Actif</h3>
+            <p>Webhook</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent cards preview -->
+      <div class="panel">
+        <div class="panel-header">
+          <h3>📋 Dernières cartes exportées</h3>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Nom</th>
+              <th>Liste</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody id="recentCardsBody">
+            <tr>
+              <td colspan="3">
+                <div class="empty-state">
+                  <p>Chargement…</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ─── CARTES EXPORTÉES ──────────────────────────────────────── -->
+    <section id="cardsSection" class="page-section">
+      <div class="page-header">
+        <div>
+          <h2>Cartes exportées</h2>
+          <p>Toutes les cartes déplacées vers « {{ config.target_list }} »</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary" onclick="window.app.downloadExport()">⬇️ Export JSON</button>
+          <button class="btn btn-danger" onclick="window.app.confirmDeleteAll()">🗑️ Tout supprimer</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>🗂️ Cartes <span class="badge" id="cardCountBadge">0</span></h3>
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" placeholder="Rechercher une carte…">
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nom</th>
+              <th>Description</th>
+              <th>Liste</th>
+              <th>Exporté le</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="cardsTableBody">
+            <tr>
+              <td colspan="6">
+                <div class="empty-state">
+                  <p>Chargement…</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ─── JOURNAL WEBHOOK ───────────────────────────────────────── -->
+    <section id="logsSection" class="page-section">
+      <div class="page-header">
+        <div>
+          <h2>Journal webhook</h2>
+          <p>Historique des événements reçus par le webhook</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-secondary" onclick="window.app.refreshData()">🔄 Actualiser</button>
+          <button class="btn btn-danger" onclick="window.app.clearLogs()">🗑️ Vider l'historique</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>📜 Événements <span class="badge" id="logCount">0</span></h3>
+        </div>
+        <div class="log-list" id="logList">
+          <div class="empty-state">
+            <p>Chargement…</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── CONFIGURATION ─────────────────────────────────────────── -->
+    <section id="reportsSection" class="page-section">
+      <div class="page-header">
+        <div>
+          <h2>Rapports d'activité</h2>
+          <p>Cartes exportées regroupées par semaine et année</p>
+        </div>
+        <div class="header-actions">
+          <div class="report-view-toggle">
+            <button class="btn btn-sm btn-secondary active" id="btnViewWeek" onclick="window.app.setReportView('week')">📅 Par semaine</button>
+            <button class="btn btn-sm btn-secondary" id="btnViewMonth" onclick="window.app.setReportView('month')">🗓️ Par mois</button>
+          </div>
+          <div class="report-export-dropdown">
+            <button class="btn btn-primary" id="reportExportBtn" onclick="window.app.toggleExportMenu()">⬇️ Exporter ▾</button>
+            <div class="export-menu" id="exportMenu">
+              <button onclick="window.app.exportReport('csv')">📄 Export CSV</button>
+              <button onclick="window.app.exportReport('json')">📋 Export JSON</button>
+              <button onclick="window.app.exportReport('print')">🖨️ Imprimer / PDF</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filtres -->
+      <div class="report-filters">
+        <div class="filter-group">
+          <label>Année</label>
+          <select id="reportYearFilter" onchange="window.app.renderReport()">
+            <option value="all">Toutes</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Recherche</label>
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="reportSearch" placeholder="Filtrer les cartes…" oninput="window.app.renderReport()">
+          </div>
+        </div>
+        <div class="report-summary" id="reportSummary">
+          <span class="summary-chip">📊 <strong id="reportTotalCards">0</strong> cartes</span>
+          <span class="summary-chip">📅 <strong id="reportTotalWeeks">0</strong> <span id="reportPeriodLabel">semaines</span></span>
+          <span class="summary-chip">⌀ <strong id="reportAvgCards">0</strong> / <span id="reportAvgLabel">semaine</span></span>
+        </div>
+      </div>
+
+      <!-- Contenu du rapport -->
+      <div id="reportContent" class="report-content">
+        <div class="empty-state">
+          <div class="empty-icon">📈</div>
+          <h4>Chargement du rapport…</h4>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── CONFIGURATION (original) ──────────────────────────────── -->
+
+    <!-- ─── IMPORT ────────────────────────────────────────────────── -->
+    <section id="importSection" class="page-section">
+      <div class="page-header">
+        <div>
+          <h2>Importer un export Trello</h2>
+          <p>Chargez un fichier JSON d'export de board Trello. Seules les tâches avec <code>data.old.due = null</code> seront importées.</p>
+        </div>
+      </div>
+
+      <!-- Drop Zone -->
+      <div class="panel">
+        <div class="panel-header">
+          <h3>📁 Fichier JSON</h3>
+        </div>
+        <div style="padding: 24px;">
+          <div class="import-dropzone" id="importDropzone">
+            <div class="dropzone-content">
+              <div class="dropzone-icon">📂</div>
+              <h4>Glissez-déposez votre fichier JSON ici</h4>
+              <p>ou cliquez pour sélectionner un fichier</p>
+              <input type="file" id="importFileInput" accept=".json" style="display: none;">
+              <button class="btn btn-secondary" onclick="document.getElementById('importFileInput').click()" style="margin-top: 12px;">
+                📎 Choisir un fichier
+              </button>
+            </div>
+          </div>
+          <div class="import-file-info" id="importFileInfo" style="display: none;">
+            <span class="file-icon">📄</span>
+            <div class="file-details">
+              <strong id="importFileName"></strong>
+              <small id="importFileSize"></small>
+            </div>
+            <button class="btn btn-sm btn-secondary" onclick="window.app.clearImport()">✕ Retirer</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Preview (hidden until file loaded) -->
+      <div id="importPreviewPanel" style="display: none;">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>🔍 Aperçu de l'import <span class="badge" id="importPreviewCount">0</span></h3>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <label class="toggle-label" style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.85rem;">
+                <input type="checkbox" id="importArchivedOnly" onchange="window.app.toggleArchivedOnly()">
+                <span>📦 Archivées uniquement</span>
+                <span class="badge" id="importArchivedCount" style="font-size: 0.75rem;">0</span>
+              </label>
+              <select id="importListFilter" onchange="window.app.filterImportPreview()" class="import-filter-select">
+                <option value="all">Toutes les listes</option>
+              </select>
+              <button class="btn btn-success" id="importConfirmBtn" onclick="window.app.confirmImport()">
+                ✅ Importer les cartes
+              </button>
+            </div>
+          </div>
+
+          <!-- Import stats -->
+          <div class="import-stats" id="importStats">
+            <div class="import-stat">
+              <span class="import-stat-value" id="impStatBoard">—</span>
+              <span class="import-stat-label">Board</span>
+            </div>
+            <div class="import-stat">
+              <span class="import-stat-value" id="impStatActions">0</span>
+              <span class="import-stat-label">Actions totales</span>
+            </div>
+            <div class="import-stat">
+              <span class="import-stat-value" id="impStatMatched">0</span>
+              <span class="import-stat-label">Actions filtrées</span>
+            </div>
+            <div class="import-stat">
+              <span class="import-stat-value" id="impStatUnique">0</span>
+              <span class="import-stat-label">Cartes uniques</span>
+            </div>
+            <div class="import-stat new">
+              <span class="import-stat-value" id="impStatNew">0</span>
+              <span class="import-stat-label">Nouvelles</span>
+            </div>
+            <div class="import-stat existing">
+              <span class="import-stat-value" id="impStatExisting">0</span>
+              <span class="import-stat-label">Déjà existantes</span>
+            </div>
+            <div class="import-stat">
+              <span class="import-stat-value" id="impStatArchived">0</span>
+              <span class="import-stat-label">📦 Archivées</span>
+            </div>
+          </div>
+
+          <!-- Preview table -->
+          <table>
+            <thead>
+              <tr>
+                <th>Statut</th>
+                <th>Nom</th>
+                <th>Description</th>
+                <th>Liste</th>
+                <th>Archivée</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody id="importPreviewBody">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Import result -->
+      <div id="importResultPanel" style="display: none;">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>✅ Import terminé</h3>
+          </div>
+          <div class="import-result-content" id="importResultContent"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── CONFIGURATION ─────────────────────────────────────────── -->
+    <section id="configSection" class="page-section">
+      <div class="page-header">
+        <div>
+          <h2>Configuration</h2>
+          <p>Paramètres du micro-service</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>⚙️ Variables d'environnement</h3>
+        </div>
+        <div class="config-grid">
+          <div class="config-item">
+            <label>Clé API Trello</label>
+            <div class="config-value masked">{{ config.key_masked }}</div>
+          </div>
+          <div class="config-item">
+            <label>Token Trello</label>
+            <div class="config-value masked">{{ config.token_masked }}</div>
+          </div>
+          <div class="config-item">
+            <label>Board ID</label>
+            <div class="config-value">{{ config.board_id or '⚠️ Non configuré' }}</div>
+          </div>
+          <div class="config-item">
+            <label>Liste cible</label>
+            <div class="config-value">{{ config.target_list }}</div>
+          </div>
+          <div class="config-item">
+            <label>Fichier d'export</label>
+            <div class="config-value">{{ config.export_file }}</div>
+          </div>
+          <div class="config-item">
+            <label>Endpoint webhook</label>
+            <div class="config-value">/trello-webhook</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h3>🔗 Enregistrer le webhook Trello</h3>
+        </div>
+        <div style="padding: 24px;">
+          <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 16px;">
+            Exécutez cette commande <code>curl</code> pour enregistrer le webhook auprès de Trello :
+          </p>
+          <div class="config-value" style="white-space: pre-wrap; font-size: 13px; line-height: 1.6;">curl -X POST "https://api.trello.com/1/webhooks" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "key": "VOTRE_TRELLO_KEY",
+    "token": "VOTRE_TRELLO_TOKEN",
+    "callbackURL": "https://votre-serveur.com/trello-webhook",
+    "idModel": "{{ config.board_id or 'VOTRE_BOARD_ID' }}",
+    "description": "Webhook export cartes terminées"
+  }'</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ── Card Detail Modal ───────────────────────────────────────────── -->
+<div class="modal-overlay" id="cardDetailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📄 Détail de la carte</h3>
+      <button class="modal-close" onclick="window.app.closeModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="detail-row">
+        <div class="detail-label">Nom</div>
+        <div class="detail-value" id="modalCardName"></div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">ID Trello</div>
+        <div class="detail-value mono" id="modalCardId"></div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">Description</div>
+        <div class="detail-value desc" id="modalCardDesc"></div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">Liste</div>
+        <div class="detail-value" id="modalCardList"></div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">Exporté le</div>
+        <div class="detail-value" id="modalCardDate"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="window.app.closeModal()">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+
+<!-- Inline script for recent cards on dashboard -->
+<script>
+  // Update recent cards on dashboard after cards load
+  const origFetch = window.fetch;
+  const recentBody = document.getElementById('recentCardsBody');
+
+  const observer = new MutationObserver(() => {
+    const allRows = document.querySelectorAll('#cardsTableBody tr');
+    if (allRows.length && !allRows[0].querySelector('.empty-state')) {
+      const recent = Array.from(allRows).slice(0, 5);
+      recentBody.innerHTML = recent.map(row => {
+        const cells = row.querySelectorAll('td');
+        if (cells.length < 5) return '';
+        return `<tr>
+          <td>${cells[1].innerHTML}</td>
+          <td>${cells[3].innerHTML}</td>
+          <td>${cells[4].innerHTML}</td>
+        </tr>`;
+      }).join('');
+    } else {
+      recentBody.innerHTML = `<tr><td colspan="3"><div class="empty-state"><div class="empty-icon">📭</div><h4>Aucune carte</h4></div></td></tr>`;
+    }
+  });
+
+  observer.observe(document.getElementById('cardsTableBody'), { childList: true, subtree: true });
+</script>
+
+</body>
+</html>
